@@ -25,6 +25,7 @@ knowledge, so KiwiAsk grounds its answers in official guidance and cites it.
 | M2 Evaluation & observability | Evaluation set as a CI gate, tracing, content safety | Planned |
 | M3 Operations | Alerts, load testing, incident drills, runbooks | Planned |
 | M4 Routing agent (optional) | Route an enquiry across agencies, conversation memory | Planned |
+| Copilot Studio companion | Low-code agent grounded in official sites; agent flow logs out-of-scope questions to Dataverse | Done (email notification dropped) |
 
 ## Architecture (M0)
 
@@ -104,6 +105,9 @@ Development follows a "spec → task → agent → verify → review" loop:
 - **[docs/copilot-studio.md](docs/copilot-studio.md)** records a low-code companion
   built in Microsoft Copilot Studio: tenant and licensing setup, grounding in official
   sources, and four tested scenarios with full transcripts.
+- **[docs/agent-flow.md](docs/agent-flow.md)** records an agent flow that logs
+  out-of-scope questions to Dataverse: design, five test cases, and eight issues
+  with their causes and fixes.
 
 ## Disclaimer
 
