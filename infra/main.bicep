@@ -53,12 +53,12 @@ param semanticSearch string = 'free'
 @description('Document Intelligence resource name. Also the custom subdomain (required for Entra ID auth).')
 param docIntelName string = 'di-kiwiask-dev'
 
-@description('Document Intelligence tier. F0 is free (500 pages/month, one F0 per subscription).')
+@description('Document Intelligence tier. S0 (pay per page) is needed: F0 analyses only the first two pages of each document.')
 @allowed([
   'F0'
   'S0'
 ])
-param docIntelSku string = 'F0'
+param docIntelSku string = 'S0'
 
 @description('Object ID of the user or identity that calls the models and manages secrets.')
 @minLength(36)

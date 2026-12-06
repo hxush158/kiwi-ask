@@ -10,7 +10,7 @@
 | Log Analytics workspace + Application Insights | `log-kiwiask-dev`, `appi-kiwiask-dev` |
 | Key Vault (RBAC, soft delete 7 days, no purge protection) | set in `main.bicepparam` |
 | Azure AI Search (Free tier, RBAC only, semantic ranker free plan) — M1 | set in `main.bicepparam` |
-| Document Intelligence (F0, Entra ID only) — M1 | `di-kiwiask-dev` |
+| Document Intelligence (S0, pay per page, Entra ID only) — M1 | `di-kiwiask-dev` |
 | Role assignments for `PRINCIPAL_ID`, scoped to single resources | Cognitive Services OpenAI User (Foundry), Key Vault Secrets Officer (Key Vault), Search Service Contributor + Search Index Data Contributor (Search), Cognitive Services User (Document Intelligence) |
 
 All resources are tagged `project=kiwi-ask`.
