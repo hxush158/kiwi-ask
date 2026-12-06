@@ -61,6 +61,11 @@ def write_cache(paths: Paths, *stems: str) -> None:
             save_cache(cache_path(paths.parsed, source), doc)
 
 
+def flat(text: str) -> str:
+    """Report text with runs of whitespace collapsed, so column widths can change."""
+    return " ".join(text.split())
+
+
 class FakeEmbedder:
     def __init__(self) -> None:
         self.tokens = 0
@@ -133,8 +138,8 @@ def test_dry_run_uses_cache_only_and_skips_uncached(
 
     assert run.main(["--dry-run", "--data-dir", str(paths.data)]) == 0
     out = capsys.readouterr().out
-    assert "documents   3" in out
-    assert "pages       4" in out
+    assert "documents 3" in flat(out)
+    assert "pages 4" in flat(out)
     assert "tenancy-index.pdf: 3 words after cleaning (< 200)" in out
     assert "nhc-cover.pdf: not parsed (no cache)" in out
     assert "embedded" not in out
@@ -167,7 +172,7 @@ def test_upload_sets_every_index_field(paths: Paths) -> None:
     report = ingest(paths, FakeEmbedder(), store)
 
     assert report.failed == []
-    assert report.uploaded == report.embedded == report.chunks == len(store.docs)
+    assert report.uploaded == report.embedded == report.unique_chunks == len(store.docs)
     doc = store.docs["nhc-cover-0"]
     assert doc["agency"] == "nhc"
     assert doc["doc_file"] == "nhc-cover.pdf"
@@ -285,3 +290,11 @@ def test_dry_run_reports_truncation_warning(paths: Paths) -> None:
     prepare(load_sources(paths.sources), paths, report, parser=None)
     assert len(report.warnings) == 1
     assert "3 of 3 documents have exactly 2 pages" in report.warnings[0]
+
+
+def test_report_separates_chunks_before_and_after_dedup() -> None:
+    report = Report(unique_chunks=199, duplicates=[("a-1", "b-2")] * 3)
+    out = report.render()
+    assert "chunks (before dedup) 202" in flat(out)
+    assert "duplicates 3" in flat(out)
+    assert "unique chunks 199" in flat(out)

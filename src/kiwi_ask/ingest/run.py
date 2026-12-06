@@ -181,7 +181,7 @@ def prepare(
         report.warnings.append(warning)
 
     drop_duplicates(docs, report)
-    report.chunks = sum(len(d.chunks) for d in docs)
+    report.unique_chunks = sum(len(d.chunks) for d in docs)
     if parse_seconds:
         report.seconds["parse"] = parse_seconds
     report.seconds["clean+chunk"] = chunk_seconds
