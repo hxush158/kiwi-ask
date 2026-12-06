@@ -11,6 +11,20 @@ def test_removes_printed_url_that_wraps_onto_the_next_line() -> None:
     assert clean(md) == "See the form here.\n"
 
 
+def test_removes_printed_url_with_ocr_space_in_scheme() -> None:
+    # Real Document Intelligence output: "https://" comes back as "https:/ /".
+    md = (
+        "Pet-related damage (https:/ /www.tenancy.govt.nz/maintenance-and-\n"
+        "inspections/damage/) is covered.\n"
+    )
+    assert clean(md) == "Pet-related damage is covered.\n"
+
+
+def test_keeps_website_mentions_in_body_text() -> None:
+    md = "Visit: www.naturalhazards.govt.nz for more.\n"
+    assert clean(md) == md
+
+
 def test_keeps_ordinary_parentheses_and_link_text() -> None:
     md = "A bond (up to 4 weeks' rent) is [lodged](https://tenancy.govt.nz/bond).\n"
     assert clean(md) == "A bond (up to 4 weeks' rent) is lodged.\n"

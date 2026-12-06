@@ -9,11 +9,14 @@ from collections import Counter
 
 PAGE_BREAK = "<!-- PageBreak -->"
 
+# Document Intelligence often reads "https://" in printed PDFs as "https:/ /".
+_SCHEME = r"https?:/\s?/"
+
 # `[text](https://...)` -> `text`
-_MD_LINK = re.compile(r"\[([^\]]+)\]\((?:https?://|www\.)[^)]*\)")
+_MD_LINK = re.compile(rf"\[([^\]]+)\]\((?:{_SCHEME}|www\.)[^)]*\)")
 # ` (https://www.tenancy.govt.nz/...)` printed after link text. The URL may wrap
 # across lines in the PDF, so newlines are allowed inside; parentheses are not.
-_PAREN_URL = re.compile(r"[ \t]*\((?:https?://|www\.)[^()]{0,400}?\)")
+_PAREN_URL = re.compile(rf"[ \t]*\((?:{_SCHEME}|www\.)[^()]{{0,400}}?\)")
 # Every comment except the page break marker (PageHeader, PageFooter, PageNumber, ...).
 _COMMENT = re.compile(r"<!--(?!\s*PageBreak\s*-->).*?-->", re.DOTALL)
 _FIGURE_TAG = re.compile(r"</?fig(?:ure|caption)>")
@@ -23,8 +26,8 @@ _FIGURE_TAG = re.compile(r"</?fig(?:ure|caption)>")
 _PRINT_HEADER = re.compile(
     r"^\d{1,2}/\d{1,2}/\d{2,4},?\s+\d{1,2}:\d{2}(\s*[ap]m)?\b", re.IGNORECASE
 )
-_PRINT_FOOTER = re.compile(r"^(?:https?://\S+\s*)?\d{1,3}\s*/\s*\d{1,3}$")
-_BARE_URL = re.compile(r"^(?:https?://|www\.)\S+$")
+_PRINT_FOOTER = re.compile(rf"^(?:{_SCHEME}\S+\s*)?\d{{1,3}}\s*/\s*\d{{1,3}}$")
+_BARE_URL = re.compile(rf"^(?:{_SCHEME}|www\.)\S+$")
 _BREADCRUMB = re.compile(r"^home\s*(?:[>›»/|]\s*\S.*)?$", re.IGNORECASE)
 _BOILERPLATE = {
     "skip to main content",
