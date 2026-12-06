@@ -299,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.INFO, format="%(levelname)s %(name)s: %(message)s"
     )
-    for noisy in ("azure", "httpx"):  # request logs would repeat every call
+    for noisy in ("azure", "httpx", "httpx2"):  # request logs would repeat every call
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
     paths = Paths(args.data_dir)
