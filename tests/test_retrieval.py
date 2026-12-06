@@ -128,6 +128,7 @@ def test_skipped_rewrite_reports_zero_usage_and_both_timings() -> None:
     assert set(result.timings_ms) == {"rewrite", "search"}
     assert result.timings_ms["rewrite"] == 0
     assert result.timings_ms["search"] >= 0
+    assert result.rewritten_query is None
 
 
 def test_chinese_question_is_rewritten_once_and_vector_uses_original() -> None:
@@ -142,12 +143,14 @@ def test_chinese_question_is_rewritten_once_and_vector_uses_original() -> None:
     assert search_client.calls[0]["search_text"] == REWRITE
     assert llm.embed_calls == [{"model": "embed-test", "input": ZH_QUESTION}]
     assert result.usage == {"prompt_tokens": 80, "completion_tokens": 120}
+    assert result.rewritten_query == REWRITE
 
 
 def test_empty_rewrite_falls_back_to_original_question() -> None:
-    _, _, search_client = run(ZH_QUESTION, llm=FakeLLM(rewrite="  "))
+    result, _, search_client = run(ZH_QUESTION, llm=FakeLLM(rewrite="  "))
 
     assert search_client.calls[0]["search_text"] == ZH_QUESTION
+    assert result.rewritten_query == ZH_QUESTION
 
 
 def test_hybrid_semantic_query_shape() -> None:

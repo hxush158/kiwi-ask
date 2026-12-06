@@ -61,6 +61,10 @@ class SearchResult:
     timings_ms: dict[str, float]
     # prompt_tokens / completion_tokens of the rewrite call (0 when skipped).
     usage: dict[str, int]
+    # Keyword text the rewrite step produced (None when skipped). Falls back to
+    # the original question if the model returned nothing. For the CLI and
+    # debugging only: it is user-derived text, so it is never logged.
+    rewritten_query: str | None = None
 
 
 def needs_rewrite(text: str) -> bool:
@@ -180,7 +184,12 @@ def search_detailed(
         timings,
         usage,
     )
-    return SearchResult(chunks=chunks, timings_ms=timings, usage=usage)
+    return SearchResult(
+        chunks=chunks,
+        timings_ms=timings,
+        usage=usage,
+        rewritten_query=keyword_text if rewritten else None,
+    )
 
 
 def search(
@@ -206,6 +215,7 @@ def main() -> None:
     args = parser.parse_args()
 
     result = search_detailed(args.question, args.agency, args.top)
+    print(f"rewritten_query={result.rewritten_query!r}")
     print(f"timings_ms={result.timings_ms} usage={result.usage}")
     for chunk in result.chunks:
         print(f"{chunk.id} | {chunk.section} | reranker_score={chunk.reranker_score}")
