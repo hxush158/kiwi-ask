@@ -33,6 +33,7 @@ from kiwi_ask.ingest.parse import (
     load_cache,
     parse_pdf,
     save_cache,
+    truncation_warning,
 )
 from kiwi_ask.ingest.report import Report
 from kiwi_ask.ingest.sources import Source, load_sources
@@ -132,6 +133,7 @@ def prepare(
     remove: set[str] = set()
     parse_seconds = 0.0
     chunk_seconds = 0.0
+    page_counts: list[int] = []
     for source in sources:
         raw = paths.raw / source.agency / source.file
         if not raw.exists():
@@ -160,6 +162,7 @@ def prepare(
             report.parsed += 1
 
         report.pages += cached.page_count
+        page_counts.append(cached.page_count)
         began = time.perf_counter()
         cleaned = clean(cached.content)
         if is_too_short(cleaned):
@@ -171,6 +174,11 @@ def prepare(
             continue
         docs.append(PreparedDoc(source, sha, chunk_document(source.stem, cleaned)))
         chunk_seconds += time.perf_counter() - began
+
+    warning = truncation_warning(page_counts)
+    if warning:
+        log.warning(warning)
+        report.warnings.append(warning)
 
     drop_duplicates(docs, report)
     report.chunks = sum(len(d.chunks) for d in docs)
@@ -274,7 +282,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--reparse",
         action="store_true",
-        help="ignore the parse cache (uses Document Intelligence free-tier pages)",
+        help="ignore the parse cache (Document Intelligence S0: paid per page)",
     )
     parser.add_argument(
         "--force", action="store_true", help="re-embed and upload every document"

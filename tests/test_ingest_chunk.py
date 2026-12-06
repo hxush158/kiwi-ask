@@ -150,3 +150,19 @@ def test_page_is_the_first_page_of_the_chunk() -> None:
 def test_chunking_is_deterministic() -> None:
     md = "\n\n".join(f"## S{i}\n\n{paragraph(str(i), 10)}" for i in range(8))
     assert chunk(md) == chunk(md)
+
+
+def test_empty_heading_gives_way_to_the_next_section() -> None:
+    # Real case from the good-renting guide: an empty H3 (a fill-in box in print)
+    # followed by a new H2 and H3. The text must get the path of its own headings.
+    md = (
+        f"# Guide\n\n## Starting a tenancy\n\n{paragraph('a')}\n\n"
+        "### Contact details for your landlord\n\n"
+        f"## During a tenancy\n\n### Paying rent\n\n{paragraph('b')}\n"
+    )
+    chunks = chunk(md)
+    assert [c.section for c in chunks] == [
+        "Guide > Starting a tenancy",
+        "Guide > During a tenancy > Paying rent",
+    ]
+    assert "Contact details" not in chunks[1].content

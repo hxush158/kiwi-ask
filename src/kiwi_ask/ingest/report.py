@@ -17,6 +17,7 @@ class Report:
     uploaded: int = 0
     deleted: int = 0
     failed: list[tuple[str, str]] = field(default_factory=list)  # (file, error)
+    warnings: list[str] = field(default_factory=list)
     embed_tokens: int = 0
     seconds: dict[str, float] = field(default_factory=dict)
 
@@ -44,6 +45,8 @@ class Report:
             ]
         lines.append(f"  failed      {len(self.failed)}")
         lines += [f"    - {file}: {error}" for file, error in self.failed]
+        lines.append(f"  warnings    {len(self.warnings)}")
+        lines += [f"    - {w}" for w in self.warnings]
         if self.seconds:
             timings = ", ".join(f"{k} {v:.1f}s" for k, v in self.seconds.items())
             lines.append(f"  time        {timings}")

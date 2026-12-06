@@ -9,7 +9,13 @@ from kiwi_ask.ingest import run
 from kiwi_ask.ingest.chunk import CHUNKER_VERSION
 from kiwi_ask.ingest.index import VECTOR_DIMENSIONS
 from kiwi_ask.ingest.manifest import Manifest, load_manifest
-from kiwi_ask.ingest.parse import ParsedDoc, cache_path, file_sha256, save_cache
+from kiwi_ask.ingest.parse import (
+    ParsedDoc,
+    cache_path,
+    file_sha256,
+    save_cache,
+    truncation_warning,
+)
 from kiwi_ask.ingest.report import Report
 from kiwi_ask.ingest.run import Paths, prepare, publish
 from kiwi_ask.ingest.sources import load_sources
@@ -261,3 +267,21 @@ def test_manifest_is_not_written_when_upload_fails(paths: Paths) -> None:
         ("tenancy-rent.pdf", "1 failed: tenancy-rent-0: throttled")
     ]
     assert load_manifest(paths.manifest) == Manifest()
+
+
+def test_truncation_warning_needs_more_than_half_two_page_documents() -> None:
+    assert truncation_warning([2, 2, 2, 5]) is not None
+    assert truncation_warning([2, 2, 5, 5]) is None  # exactly half: no warning
+    assert truncation_warning([2, 2] + [5] * 17) is None  # real 2-page factsheets
+    assert truncation_warning([]) is None
+
+
+def test_dry_run_reports_truncation_warning(paths: Paths) -> None:
+    for source in load_sources(paths.sources):
+        raw = paths.raw / source.agency / source.file
+        doc = ParsedDoc(DOCS[source.stem], 2, file_sha256(raw), "prebuilt-layout")
+        save_cache(cache_path(paths.parsed, source), doc)
+    report = Report()
+    prepare(load_sources(paths.sources), paths, report, parser=None)
+    assert len(report.warnings) == 1
+    assert "3 of 3 documents have exactly 2 pages" in report.warnings[0]

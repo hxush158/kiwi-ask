@@ -147,9 +147,13 @@ def _merge_small(sections: list[_Section]) -> list[_Section]:
     pending: _Section | None = None
     for section in sections:
         if pending is not None:
-            # Keep the deeper path when the next section is a child of the small one.
+            # A heading with no text gives way to the next section entirely. Otherwise
+            # keep the deeper path when the next section is a child of the small one.
             child = section.path[: len(pending.path)] == pending.path
-            section = _merge(pending, section, section.path if child else pending.path)
+            use_next = child or not pending.blocks
+            section = _merge(
+                pending, section, section.path if use_next else pending.path
+            )
             pending = None
         if section.tokens() < MIN_TOKENS:
             pending = section

@@ -107,3 +107,8 @@ def test_removes_in_this_section_list_but_keeps_what_follows() -> None:
 def test_bold_in_this_section_heading_is_also_removed() -> None:
     md = "Intro.\n\n**In this section**\n- Link one\n- Link two\n\nMore text.\n"
     assert clean(md) == "Intro.\n\nMore text.\n"
+
+
+def test_removes_site_logo_heading_only() -> None:
+    md = "# Tenancy Services\n\n## Rent increases\n\nBody.\n\n## Tenancy Services contacts\n"
+    assert clean(md) == "## Rent increases\n\nBody.\n\n## Tenancy Services contacts\n"

@@ -1,6 +1,6 @@
 """Parse PDFs with Document Intelligence `prebuilt-layout` (markdown) and cache the result.
 
-The free tier allows 500 pages a month, so each result is cached under
+The resource is S0, billed per page, so each result is cached under
 `data/parsed/<agency>/<stem>.json` and reused until the PDF changes or `--reparse`.
 """
 
@@ -31,6 +31,22 @@ class ParsedDoc:
     model_id: str
 
 
+def truncation_warning(page_counts: list[int]) -> str | None:
+    """Warn when more than half the documents have exactly 2 pages.
+
+    The F0 tier analyses only the first 2 pages of each PDF. A few real 2-page
+    documents are normal, so one 2-page document alone is not a warning.
+    """
+    two = sum(1 for n in page_counts if n == 2)
+    if two * 2 <= len(page_counts):
+        return None
+    return (
+        f"{two} of {len(page_counts)} documents have exactly 2 pages: Document "
+        "Intelligence may be on F0, which only analyses the first 2 pages. Check the "
+        "tier, then run with --reparse."
+    )
+
+
 def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -58,7 +74,7 @@ def get_docintel_client() -> DocumentIntelligenceClient:
 
 
 def parse_pdf(client: DocumentIntelligenceClient, pdf: Path, sha256: str) -> ParsedDoc:
-    """One Document Intelligence call. Costs one free-tier page per PDF page."""
+    """One Document Intelligence call, billed per PDF page (S0)."""
     start = time.perf_counter()
     with pdf.open("rb") as f:
         poller = client.begin_analyze_document(

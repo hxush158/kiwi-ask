@@ -29,6 +29,10 @@ _PRINT_HEADER = re.compile(
 _PRINT_FOOTER = re.compile(rf"^(?:{_SCHEME}\S+\s*)?\d{{1,3}}\s*/\s*\d{{1,3}}$")
 _BARE_URL = re.compile(rf"^(?:{_SCHEME}|www\.)\S+$")
 _BREADCRUMB = re.compile(r"^home\s*(?:[>›»/|]\s*\S.*)?$", re.IGNORECASE)
+# Site logos that Document Intelligence reads as a heading ("# Tenancy Services" tops
+# every printed tenancy.govt.nz page). Only headings with exactly this text are dropped.
+_SITE_NAME_HEADINGS = {"tenancy services"}
+_HEADING_TEXT = re.compile(r"^#{1,6}\s+(.+?)\s*#*$")
 _BOILERPLATE = {
     "skip to main content",
     "skip to content",
@@ -96,8 +100,15 @@ def _drop_repeated_lines(lines: list[str]) -> list[str]:
     return [line for line in lines if line.strip() not in repeated]
 
 
+def _is_site_name_heading(line: str) -> bool:
+    heading = _HEADING_TEXT.match(line.strip())
+    return bool(heading and heading.group(1).lower() in _SITE_NAME_HEADINGS)
+
+
 def _is_noise_line(line: str) -> bool:
     s = line.strip()
+    if _is_site_name_heading(s):
+        return True
     if not s or _is_structural(s):
         return False
     return bool(
