@@ -250,7 +250,8 @@ resource auth 'Microsoft.App/containerApps/authConfigs@2025-07-01' = {
         }
         validation: {
           // v1 tokens carry the Application ID URI as audience, v2 tokens the
-          // client ID; allow both and let the smoke test show which arrives.
+          // client ID. The deployed app received aud = the bare client ID (v2 token),
+          // so both entries are needed.
           allowedAudiences: [
             'api://${apiClientId}'
             apiClientId
