@@ -89,6 +89,27 @@ param embedDeployment object = {
   capacity: 50
 }
 
+@description('M1 T6: deploy the Container Apps environment, the API app and its auth. False until an image exists in GHCR.')
+param deployApp bool = false
+
+@description('M1 T6: full API image reference with the commit SHA tag, e.g. ghcr.io/hxush158/kiwi-ask:<sha>. Required when deployApp is true.')
+param containerImage string = ''
+
+@description('M1 T6: client ID of the API app registration (created by the owner, see infra/README.md). Required when deployApp is true.')
+param apiClientId string = ''
+
+@description('Container Apps environment name.')
+param containerAppsEnvName string = 'cae-kiwiask-dev'
+
+@description('Container App name.')
+param containerAppName string = 'ca-kiwiask-api'
+
+@description('Search index the API reads (SEARCH_INDEX).')
+param searchIndex string = 'kiwiask-m1'
+
+@description('No-answer threshold on the 0-4 reranker scale (MIN_RERANKER_SCORE). A string because it becomes an environment variable.')
+param minRerankerScore string = '1.5'
+
 // Built-in role definition IDs.
 var cognitiveServicesOpenAIUserRoleId = '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
 var keyVaultSecretsOfficerRoleId = 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7'
@@ -310,6 +331,36 @@ resource docIntelUserAssignment 'Microsoft.Authorization/roleAssignments@2022-04
   }
 }
 
+// ---------- M1 T6: API on Container Apps ----------
+
+// Stop with a clear message instead of deploying an app without an image or auth.
+var appImage = deployApp && empty(containerImage)
+  ? fail('deployApp=true needs containerImage (ghcr.io/hxush158/kiwi-ask:<sha>). Set CONTAINER_IMAGE, see infra/README.md.')
+  : containerImage
+var appClientId = deployApp && empty(apiClientId)
+  ? fail('deployApp=true needs apiClientId. Set API_CLIENT_ID to the app registration client ID, see infra/README.md.')
+  : apiClientId
+
+module api 'app.bicep' = if (deployApp) {
+  name: 'kiwiask-api'
+  params: {
+    location: location
+    tags: tags
+    environmentName: containerAppsEnvName
+    appName: containerAppName
+    containerImage: appImage
+    logAnalyticsName: logAnalytics.name
+    foundryName: foundry.name
+    searchName: search.name
+    apiClientId: appClientId
+    ownerPrincipalId: principalId
+    chatDeploymentName: chat.name
+    embedDeploymentName: embed.name
+    searchIndex: searchIndex
+    minRerankerScore: minRerankerScore
+  }
+}
+
 // ---------- Outputs ----------
 
 @description('Foundry endpoint (cognitiveservices.azure.com).')
@@ -332,3 +383,6 @@ output searchEndpoint string = 'https://${search.name}.search.windows.net'
 
 @description('Document Intelligence endpoint (DOCINTEL_ENDPOINT in .env).')
 output docIntelEndpoint string = docIntel.properties.endpoint
+
+@description('API base URL (empty until deployApp is true).')
+output appUrl string = deployApp ? api!.outputs.appUrl : ''
