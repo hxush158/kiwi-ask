@@ -2,8 +2,10 @@ from collections.abc import Iterator
 from typing import Any, cast
 
 import pytest
+from azure.core.exceptions import AzureError
 from fakes import FakeChat, FakeSearch, make_chunk
 from fastapi.testclient import TestClient
+from openai import OpenAIError
 
 from kiwi_ask.answer import Answer, Citation
 from kiwi_ask.app import main
@@ -116,3 +118,26 @@ def test_ask_calls_retrieval_with_shared_clients(
 def test_invalid_agency_is_422(client: TestClient) -> None:
     response = client.post("/ask", json={"question": "Hi", "agency": "acc"})
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("error", "detail"),
+    [
+        (AzureError("search-secret-detail"), "Search call failed."),
+        (OpenAIError("model-secret-detail"), "Model call failed."),
+    ],
+)
+def test_upstream_errors_are_502_without_details(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+    detail: str,
+) -> None:
+    def failing_search(*args: object, **kwargs: object) -> None:
+        raise error
+
+    monkeypatch.setattr(main, "search_detailed", failing_search)
+    response = client.post("/ask", json={"question": "Rent rise?"})
+    assert response.status_code == 502
+    assert response.json() == {"detail": detail}
+    assert str(error) not in response.text
