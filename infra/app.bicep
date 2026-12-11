@@ -163,20 +163,22 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
               value: minRerankerScore
             }
           ]
-          // /healthz never calls Azure (spec: API).
+          // TCP, not HTTP GET /healthz: /healthz never calls Azure, so an open
+          // port on 8000 tells us the same thing (uvicorn is up). The docs do not
+          // say whether HTTP probes pass through built-in auth; if they did, every
+          // probe would get 401 and the revision would never become ready.
+          // A TCP probe cannot be affected by the auth layer.
           probes: [
             {
               type: 'Liveness'
-              httpGet: {
-                path: '/healthz'
+              tcpSocket: {
                 port: 8000
               }
               periodSeconds: 30
             }
             {
               type: 'Readiness'
-              httpGet: {
-                path: '/healthz'
+              tcpSocket: {
                 port: 8000
               }
               periodSeconds: 10
