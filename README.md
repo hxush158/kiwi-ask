@@ -21,23 +21,33 @@ knowledge, so KiwiAsk grounds its answers in official guidance and cites it.
 | Module | Scope | Status |
 | --- | --- | --- |
 | M0 Foundation | Azure environment as code, keyless auth, model-calling prototypes, CI | Done |
-| M1 Document RAG | Ingest official guidance, hybrid search + semantic ranking, cited answers, deployed as an API | Next |
-| M2 Evaluation & observability | Evaluation set as a CI gate, tracing, content safety | Planned |
+| M1 Document RAG | Ingest official guidance, hybrid search + semantic ranking, cited answers, deployed as an API | Done |
+| M2 Evaluation & observability | Evaluation set as a CI gate, tracing, content safety | Next |
 | M3 Operations | Alerts, load testing, incident drills, runbooks | Planned |
 | M4 Routing agent (optional) | Route an enquiry across agencies, conversation memory | Planned |
 | Copilot Studio companion | Low-code agent grounded in official sites; agent flow logs out-of-scope questions to Dataverse | Done (email notification dropped) |
 
-## Architecture (M0)
+## Architecture (M1)
 
 ```mermaid
 flowchart LR
-    dev["Python app<br/>(uv, openai SDK)"] -- "Entra ID token<br/>(no API keys)" --> foundry
+    owner["Owner<br/>(az account get-access-token)"] -- "HTTPS + Entra ID bearer token" --> auth
+    gh["GitHub Actions"] -- "image (GITHUB_TOKEN)" --> ghcr["GHCR<br/>public image"]
     subgraph rg["Resource group rg-kiwiask-dev (Bicep)"]
+        subgraph cae["Container Apps environment (Consumption)"]
+            auth["Built-in auth<br/>(owner only, 401 otherwise)"] --> api["FastAPI /ask<br/>(managed identity, 0–1 replicas)"]
+        end
+        search["Azure AI Search<br/>kiwiask-m1 (hybrid + semantic)"]
         foundry["Microsoft Foundry<br/>chat-mini · embed-small"]
-        kv["Key Vault<br/>(RBAC)"]
         mon["Log Analytics +<br/>Application Insights"]
+        di["Document Intelligence"]
     end
-    dev -. "secrets for later modules" .-> kv
+    ghcr -. "pull" .-> api
+    api -- "Search Index Data Reader" --> search
+    api -- "Cognitive Services OpenAI User" --> foundry
+    cae -. "logs (Azure Monitor)" .-> mon
+    ingest["ingest (local)<br/>data/raw/*.pdf"] --> di
+    ingest -- "embed + upload" --> search
 ```
 
 Key decisions:
@@ -48,6 +58,11 @@ Key decisions:
 - **Everything as code.** `infra/main.bicep` defines the whole environment. It was
   deployed to a fresh resource group and validated before the portal-built
   original was removed.
+- **Owner-only API.** The API on Container Apps sits behind built-in Entra ID
+  authentication: a single-tenant app registration that requires assignment, and an
+  allow-list with one object ID. Requests without the owner's token get 401. The app
+  reaches Search and the models with its managed identity, so no keys or secrets exist
+  anywhere, including the image.
 - **Provider-neutral client.** Models are called through the OpenAI SDK against the
   Azure v1 endpoint; code refers to deployment names from configuration, never to
   model names.
@@ -78,6 +93,10 @@ and Python 3.11.
    AZURE_OPENAI_ENDPOINT=https://<foundry-name>.openai.azure.com/
    CHAT_DEPLOYMENT=chat-mini
    EMBED_DEPLOYMENT=embed-small
+   SEARCH_ENDPOINT=https://<search-name>.search.windows.net
+   SEARCH_INDEX=kiwiask-m1
+   DOCINTEL_ENDPOINT=https://<docintel-name>.cognitiveservices.azure.com/
+   MIN_RERANKER_SCORE=1.5
    ```
 
 3. Sign in and run:
@@ -90,7 +109,26 @@ and Python 3.11.
    uv run python -m kiwi_ask.m0_embedding       # semantic and cross-lingual similarity
    ```
 
-4. Check everything before committing: `make verify`.
+4. Run the API locally (needs an ingested index, see `uv run python -m kiwi_ask.ingest`):
+
+   ```bash
+   uv run uvicorn kiwi_ask.app.main:app --port 8000
+   curl -s -X POST localhost:8000/ask -H "Content-Type: application/json" \
+     -d '{"question": "What is a pet bond?", "agency": "tenancy"}'
+   ```
+
+   Or from the container image. The container has no Azure CLI sign-in, so locally only
+   `/healthz` works; on Azure, `/ask` uses the app's managed identity:
+
+   ```bash
+   docker build -t kiwi-ask .
+   docker run --rm -p 8000:8000 --env-file .env kiwi-ask   # GET localhost:8000/healthz
+   ```
+
+5. Deploy the API to Container Apps (owner-only, Entra ID): follow
+   [infra/README.md → Deploy the API](infra/README.md#deploy-the-api-m1-t6).
+
+6. Check everything before committing: `make verify`.
 
 ## How it is built
 

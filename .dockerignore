@@ -1,0 +1,18 @@
+# Allow-list: the build context holds only what the image needs.
+# Anything new in the repo stays out unless added here.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+
+# Named explicitly as well (no secrets, no source documents in the image).
+.env
+.env.*
+data/
+.venv/
+.git/
+tests/
+docs/
+**/__pycache__/
+**/*.pyc
