@@ -194,12 +194,12 @@ and about 4 that need two documents.
 
 ## Done when
 
-- [ ] Index holds all 19 documents; ingestion report shows no skipped or duplicate documents
+- [x] Index holds all 19 documents; ingestion report shows no skipped or duplicate documents
       that were not expected.
-- [ ] The four M0 questions are answered correctly with valid citations, in Chinese and in English.
-- [ ] Unanswerable questions return the no-answer response, not a guess.
-- [ ] `POST /ask` works on Container Apps for the owner and returns 401 for anyone else.
-- [ ] No API keys are enabled on any resource; all access is through Entra ID roles.
+- [x] The four M0 questions are answered correctly with valid citations, in Chinese and in English.
+- [x] Unanswerable questions return the no-answer response, not a guess.
+- [x] `POST /ask` works on Container Apps for the owner and returns 401 for anyone else.
+- [x] No API keys are enabled on any resource; all access is through Entra ID roles.
 - [ ] `docs/ai-workflow.md` records each task: how it was specified, what checks caught,
       what was corrected.
 
