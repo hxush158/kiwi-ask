@@ -200,7 +200,7 @@ and about 4 that need two documents.
 - [x] Unanswerable questions return the no-answer response, not a guess.
 - [x] `POST /ask` works on Container Apps for the owner and returns 401 for anyone else.
 - [x] No API keys are enabled on any resource; all access is through Entra ID roles.
-- [ ] `docs/ai-workflow.md` records each task: how it was specified, what checks caught,
+- [x] `docs/ai-workflow.md` records each task: how it was specified, what checks caught,
       what was corrected.
 
 ## Open questions
