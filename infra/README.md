@@ -99,9 +99,11 @@ APP_OBJECT_ID=$(az ad app show --id "$API_CLIENT_ID" --query id -o tsv)
 # Application ID URI: the audience Azure CLI asks for (--resource api://<client-id>).
 az ad app update --id "$API_CLIENT_ID" --identifier-uris "api://$API_CLIENT_ID"
 
-# Check the Azure CLI's client ID before pre-authorizing it (should print "Microsoft Azure CLI").
-AZ_CLI_APP_ID=04b07795-8ddb-461a-bbee-02f9e1bf7b46
-az ad sp show --id "$AZ_CLI_APP_ID" --query displayName -o tsv
+# Azure CLI's client ID, taken from the appid claim of your current az token (an ARM
+# token, v1, so the claim is appid). Not "az ad sp show": that fails on a new tenant,
+# where Azure CLI's first-party service principal doesn't exist yet.
+AZ_CLI_APP_ID=$(az account get-access-token --query accessToken -o tsv | python3 -c "import base64,json,sys; p=sys.stdin.read().split('.')[1]; p+='='*(-len(p)%4); print(json.loads(base64.urlsafe_b64decode(p))['appid'])")
+echo "$AZ_CLI_APP_ID"   # expected: 04b07795-8ddb-461a-bbee-02f9e1bf7b46
 
 # Expose one delegated scope, then pre-authorize Azure CLI for it (two PATCH calls:
 # the pre-authorization refers to the scope's id, so the scope must exist first).
@@ -199,7 +201,9 @@ curl -s -o /dev/null -w "ask no token: %{http_code}\n" -X POST "$APP_URL/ask" \
 
 # Owner token: 200 and a cited answer.
 TOKEN=$(az account get-access-token --resource "api://$API_CLIENT_ID" --query accessToken -o tsv)
-# Which audience and token version arrived (both audiences are allowed in app.bicep):
+# Which audience and token version arrived. Azure CLI asks for api://<client-id>, but
+# the API issues v2 tokens, whose aud is the bare client ID: so both allowedAudiences
+# entries in app.bicep matter (the deployed app saw aud=<client-id>, ver 2.0).
 python3 -c "import base64,json,sys; p=sys.argv[1].split('.')[1]; p+='='*(-len(p)%4); c=json.loads(base64.urlsafe_b64decode(p)); print('aud', c['aud'], 'ver', c['ver'])" "$TOKEN"
 
 curl -s -o /dev/null -w "healthz owner: %{http_code}\n" -H "Authorization: Bearer $TOKEN" "$APP_URL/healthz"
