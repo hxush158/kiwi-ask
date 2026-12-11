@@ -5,13 +5,14 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from html import escape
-from typing import Protocol, cast
+from typing import cast
 
 from openai import ContentFilterFinishReasonError, LengthFinishReasonError, OpenAI
 from openai.types.chat import ChatCompletionMessageParam
 from pydantic import BaseModel
 
 from kiwi_ask.models import AGENCY_HOMEPAGES, Agency, RetrievedChunk
+from kiwi_ask.retrieval import SearchResult
 
 REASONING_EFFORT = "low"
 MAX_COMPLETION_TOKENS = 2000  # reasoning tokens count towards this cap
@@ -67,15 +68,8 @@ class Answer(BaseModel):
     citations: list[Citation]
 
 
-class SearchResultLike(Protocol):
-    """What T3's `search_detailed()` returns; replaced by its `SearchResult` later."""
-
-    chunks: list[RetrievedChunk]
-    timings_ms: dict[str, float]  # "rewrite", "search"
-    usage: dict[str, int]  # rewrite call: prompt_tokens, completion_tokens
-
-
-SearchFn = Callable[[str, Agency | None], SearchResultLike]
+# `kiwi_ask.retrieval.search_detailed` with its clients bound; a fake in tests.
+SearchFn = Callable[[str, Agency | None], SearchResult]
 
 
 @dataclass

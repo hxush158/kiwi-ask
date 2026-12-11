@@ -1,6 +1,5 @@
 """Fake search and chat client shared by the answer and API tests (no Azure)."""
 
-from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -8,6 +7,7 @@ from openai import OpenAI
 
 from kiwi_ask.answer import Answer
 from kiwi_ask.models import Agency, RetrievedChunk
+from kiwi_ask.retrieval import SearchResult
 
 
 def make_chunk(
@@ -31,25 +31,22 @@ def make_chunk(
     )
 
 
-@dataclass
-class FakeSearchResult:
-    chunks: list[RetrievedChunk]
-    timings_ms: dict[str, float] = field(
-        default_factory=lambda: {"rewrite": 12.0, "search": 34.0}
-    )
-    usage: dict[str, int] = field(
-        default_factory=lambda: {"prompt_tokens": 50, "completion_tokens": 8}
-    )
-
-
 class FakeSearch:
+    """Stands in for `retrieval.search_detailed`; records each call's arguments."""
+
     def __init__(self, chunks: list[RetrievedChunk]) -> None:
         self.chunks = chunks
-        self.calls: list[tuple[str, Agency | None]] = []
+        self.calls: list[tuple[str, Agency | None, dict[str, Any]]] = []
 
-    def __call__(self, query: str, agency: Agency | None) -> FakeSearchResult:
-        self.calls.append((query, agency))
-        return FakeSearchResult(chunks=self.chunks)
+    def __call__(
+        self, query: str, agency: Agency | None = None, **kwargs: Any
+    ) -> SearchResult:
+        self.calls.append((query, agency, kwargs))
+        return SearchResult(
+            chunks=self.chunks,
+            timings_ms={"rewrite": 12.0, "search": 34.0},
+            usage={"prompt_tokens": 50, "completion_tokens": 8},
+        )
 
 
 class FakeChat:

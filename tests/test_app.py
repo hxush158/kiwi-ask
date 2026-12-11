@@ -1,11 +1,13 @@
 from collections.abc import Iterator
+from typing import Any, cast
 
 import pytest
 from fakes import FakeChat, FakeSearch, make_chunk
 from fastapi.testclient import TestClient
 
 from kiwi_ask.answer import Answer, Citation
-from kiwi_ask.app.main import app, get_chat, get_search, get_settings
+from kiwi_ask.app import main
+from kiwi_ask.app.main import app, get_chat, get_search_client, get_settings
 from kiwi_ask.common.config import Settings
 
 SETTINGS = Settings(
@@ -26,11 +28,25 @@ ANSWER = Answer(
 )
 
 
+SEARCH_CLIENT = cast(Any, object())  # never used: search_detailed is faked
+
+
 @pytest.fixture
-def client() -> Iterator[TestClient]:
-    chat = FakeChat(ANSWER)
-    app.dependency_overrides[get_search] = lambda: FakeSearch([CHUNK])
+def search(monkeypatch: pytest.MonkeyPatch) -> FakeSearch:
+    fake = FakeSearch([CHUNK])
+    monkeypatch.setattr(main, "search_detailed", fake)
+    return fake
+
+
+@pytest.fixture
+def chat() -> FakeChat:
+    return FakeChat(ANSWER)
+
+
+@pytest.fixture
+def client(search: FakeSearch, chat: FakeChat) -> Iterator[TestClient]:
     app.dependency_overrides[get_chat] = chat.as_client
+    app.dependency_overrides[get_search_client] = lambda: SEARCH_CLIENT
     app.dependency_overrides[get_settings] = lambda: SETTINGS
     yield TestClient(app)
     app.dependency_overrides.clear()
@@ -81,6 +97,20 @@ def test_ask_logs_one_line_without_content(
     assert "Secret question text" not in lines[0]
     assert "Landlords can only" not in lines[0]
     assert "Once every 12 months." not in lines[0]
+
+
+def test_ask_calls_retrieval_with_shared_clients(
+    client: TestClient, search: FakeSearch, chat: FakeChat
+) -> None:
+    client.post("/ask", json={"question": "Rent rise?", "agency": "tenancy"})
+    assert len(search.calls) == 1
+    query, agency, kwargs = search.calls[0]
+    assert (query, agency) == ("Rent rise?", "tenancy")
+    assert kwargs == {
+        "llm": chat,
+        "search_client": SEARCH_CLIENT,
+        "settings": SETTINGS,
+    }
 
 
 def test_invalid_agency_is_422(client: TestClient) -> None:

@@ -3,16 +3,20 @@
 import json
 import logging
 import time
-from functools import lru_cache
+from functools import lru_cache, partial
 from typing import Annotated
 
+from azure.core.exceptions import AzureError
+from azure.search.documents import SearchClient
 from fastapi import Depends, FastAPI, HTTPException
 from openai import OpenAI, OpenAIError
 
-from kiwi_ask.answer import AskOutcome, SearchFn, answer_question
+from kiwi_ask.answer import AskOutcome, answer_question
 from kiwi_ask.app.schemas import AskRequest, AskResponse, CitationOut
+from kiwi_ask.common.azure import get_search_client as new_search_client
 from kiwi_ask.common.config import Settings, get_settings
 from kiwi_ask.common.llm import get_chat_client
+from kiwi_ask.retrieval import search_detailed
 
 logger = logging.getLogger("kiwi_ask.request")
 logging.basicConfig(level=logging.INFO)
@@ -20,14 +24,16 @@ logging.basicConfig(level=logging.INFO)
 app = FastAPI(title="KiwiAsk", version="0.1.0")
 
 
-def get_search() -> SearchFn:
-    raise NotImplementedError("wired after T3 merges")
-
-
 @lru_cache(maxsize=1)
 def get_chat() -> OpenAI:
     """One client (and credential) per process, created on first /ask."""
     return get_chat_client()
+
+
+@lru_cache(maxsize=1)
+def get_search_client() -> SearchClient:
+    """One search client per process, created on first /ask."""
+    return new_search_client()
 
 
 def _log(
@@ -60,11 +66,15 @@ def healthz() -> dict[str, str]:
 @app.post("/ask")
 def ask(
     request: AskRequest,
-    search: Annotated[SearchFn, Depends(get_search)],
     client: Annotated[OpenAI, Depends(get_chat)],
+    search_client: Annotated[SearchClient, Depends(get_search_client)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> AskResponse:
     started = time.perf_counter()
+    # Retrieval reuses this process's chat client (rewrite + embeddings).
+    search = partial(
+        search_detailed, llm=client, search_client=search_client, settings=settings
+    )
     try:
         outcome = answer_question(
             question=request.question,
@@ -77,6 +87,9 @@ def ask(
     except OpenAIError as exc:
         _log(request, None, started, answered=False, failure=type(exc).__name__)
         raise HTTPException(status_code=502, detail="Model call failed.") from exc
+    except AzureError as exc:
+        _log(request, None, started, answered=False, failure=type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Search call failed.") from exc
 
     _log(request, outcome, started)
     return AskResponse(
