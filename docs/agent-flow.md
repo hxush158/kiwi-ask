@@ -74,10 +74,17 @@ The table had exactly three rows after the run, one per out-of-scope question.
 - Only the Copilot Studio meter is enabled. Dataverse and Power Automate meters are off.
 - The Azure subscription has a monthly budget alert.
 
-## Not done yet
+## Export
 
-- Export the unmanaged solution (table, agent, workflow) to `powerplatform/` before the
-  trial environment expires in late December 2026.
+The unmanaged solution was exported on 23 December 2026, before the trial environment
+expired, to [`powerplatform/`](../powerplatform/). It holds the Dataverse table, the agent,
+its two knowledge sources, the workflow and the tool definition. The email step was still in the workflow
+at export time, so the personal recipient address was replaced with `owner@example.com`
+before committing (see `powerplatform/README.md`).
+
+## Not done
+
+The trial environment was left to expire, so these stay open:
+
 - Remove the email step from the workflow, and add a `take(…, 200)` guard on the excerpt.
 - Pass the real conversation ID once a way to map `Conversation.Id` is available.
-- Remove the environment from the billing plan when testing is finished.
